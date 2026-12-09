@@ -14,6 +14,8 @@
 #include <QJsonDocument>
 #include <QProcess>
 #include <QHash>
+#include <QImage>
+#include <QImageReader>
 #include <QLocale>
 #include <algorithm>
 #include <QXmlStreamReader>
@@ -305,25 +307,73 @@ bool Files::exportDocx(const QString &path, const QString &text) const
     return ok;
 }
 
+// A free name in images/ for this stem and extension: name.ext, name-2.ext, ...
+static QString freeImageName(const QString &images, const QString &stem, const QString &extension)
+{
+    QString name = stem + u'.' + extension;
+    for (int index = 2; QFileInfo::exists(images + u'/' + name); ++index)
+        name = stem + QStringLiteral("-%1.").arg(index) + extension;
+    return name;
+}
+
+// JPEG XL: Write does not link libjxl. Qt's image plugin for it (kimageformats' kimg_jxl) does, against whichever
+// libjxl the system has (0.12, 0.13 or later), so one Write package works with all of them. The picture is kept as
+// PNG, which the preview (Chromium) and the DOCX, PDF and EPUB exports can all show.
+static bool jxlReadable()
+{
+    return QImageReader::supportedImageFormats().contains("jxl");
+}
+
+static QString importJxl(const QFileInfo &input, const QString &documentDir, const QString &stem)
+{
+    if (!jxlReadable())
+        return {};
+    QImageReader reader(input.absoluteFilePath(), "jxl");
+    reader.setAutoTransform(true);
+    const QImage image = reader.read();
+    if (image.isNull())
+        return {};
+    const QString images = documentDir + QStringLiteral("/images");
+    QDir().mkpath(images);
+    const QString name = freeImageName(images, stem, QStringLiteral("png"));
+    if (!image.save(images + u'/' + name, "png"))
+        return {};
+    return QStringLiteral("images/") + name;
+}
+
+QString Files::imageImportError(const QString &source) const
+{
+    const QFileInfo input(source);
+    const QString extension = input.suffix().toLower();
+    if (extension == QStringLiteral("jxl")) {
+        if (!jxlReadable())
+            return tr("JPEG XL needs Qt's image plugins for it: install kimageformats (it uses the libjxl you have).");
+        QImageReader reader(source, "jxl");
+        if (reader.read().isNull())
+            return tr("This JPEG XL file could not be read: %1").arg(reader.errorString());
+    }
+    if (!QStringList{"png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp", "jxl"}.contains(extension))
+        return tr("Write takes PNG, JPEG, JPEG XL, WebP, GIF, SVG, AVIF and BMP images.");
+    return tr("The image could not be copied next to the document. Is it saved, and is its folder writable?");
+}
+
 QString Files::importImage(const QString &source, const QString &documentDir) const
 {
+    const QFileInfo input(source);
+    if (input.suffix().toLower() == QStringLiteral("jxl"))
+        return importJxl(input, documentDir, slug(input.completeBaseName()));
+
     QJsonValue result;
     if (RustBackend::request({{"op", "import_image"}, {"source", source}, {"book", documentDir}}, &result))
         return result.toString();
 
-    const QFileInfo input(source);
     const QString extension = input.suffix().toLower();
     if (!QStringList{"png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp"}.contains(extension))
         return {};
     const QString images = documentDir + QStringLiteral("/images");
     QDir().mkpath(images);
-    const QString stem = slug(input.completeBaseName());
-    QString name = stem + u'.' + extension;
-    QString target = images + u'/' + name;
-    for (int index = 2; QFileInfo::exists(target); ++index) {
-        name = stem + QStringLiteral("-%1.").arg(index) + extension;
-        target = images + u'/' + name;
-    }
+    const QString name = freeImageName(images, slug(input.completeBaseName()), extension);
+    const QString target = images + u'/' + name;
     if (!QFile::copy(source, target))
         return {};
     return QStringLiteral("images/") + name;

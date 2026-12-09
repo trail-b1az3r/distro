@@ -31,6 +31,8 @@ public:
     Q_INVOKABLE QString importDocx(const QString &path) const;
     Q_INVOKABLE bool exportDocx(const QString &path, const QString &text) const;
     Q_INVOKABLE QString importImage(const QString &source, const QString &documentDir) const;
+    // Why importImage gave nothing for this file, in words for the user.
+    Q_INVOKABLE QString imageImportError(const QString &source) const;
 
     // A new, empty note: "<title>.mdxl" in the notes folder (numbered if taken).
     Q_INVOKABLE QString newNote(const QString &title) const;

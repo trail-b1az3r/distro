@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtWebEngine
 import Write
@@ -178,6 +179,32 @@ Item {
     function insertAtCursor(value) {
         area.insert(area.cursorPosition, value)
         area.forceActiveFocus()
+    }
+
+    // An image from disk: copied into the document's images/ folder and linked where the cursor is. JPEG XL is
+    // decoded by Qt's image plugin (kimageformats), with whichever libjxl the system has, and kept as PNG, which
+    // the preview and every export can show.
+    function insertImage(source) {
+        const link = Files.importImage(source, Files.dirOf(root.path))
+        if (link === "") {
+            imageError.text = Files.imageImportError(source)
+            imageError.open()
+            return
+        }
+        insertAtCursor("![" + Files.baseName(source) + "](" + link + ")")
+        modified = true
+    }
+
+    FileDialog {
+        id: imageDialog
+        title: qsTr("Insert image")
+        nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.gif *.svg *.avif *.bmp *.jxl)"), qsTr("All files (*)")]
+        onAccepted: root.insertImage(Files.toPath(selectedFile))
+    }
+    MessageDialog {
+        id: imageError
+        title: qsTr("Could not insert the image")
+        buttons: MessageDialog.Ok
     }
 
     // The word around a position in the editor: {start, end, text} (text empty when there is none).

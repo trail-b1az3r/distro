@@ -1,4 +1,5 @@
 // The writer: documents, notes and books in MDXL, and an EPUB reader.
+#include <QTextStream>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QUrl>
@@ -59,6 +60,16 @@ int main(int argc, char *argv[])
     QGuiApplication::setDesktopFileName(QStringLiteral(APP_ID));
     QGuiApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral(APP_ID)));
     QQuickStyle::setStyle(QStringLiteral("Material"));
+
+    // --import-image SOURCE DIR: copy an image into DIR/images as the editor's Image button does, print the link
+    // it would insert (or why it cannot), and quit. The package check uses it for JPEG XL.
+    if (app.arguments().size() == 4 && app.arguments().at(1) == QStringLiteral("--import-image")) {
+        Files images;
+        const QString link = images.importImage(app.arguments().at(2), app.arguments().at(3));
+        QTextStream out(link.isEmpty() ? stderr : stdout);
+        out << (link.isEmpty() ? images.imageImportError(app.arguments().at(2)) : link) << Qt::endl;
+        return link.isEmpty() ? 1 : 0;
+    }
 
     QQmlApplicationEngine engine;
     QStringList files = app.arguments().mid(1);

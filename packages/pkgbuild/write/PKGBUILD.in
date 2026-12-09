@@ -16,6 +16,9 @@ license=(GPL-3.0-or-later)
 # sonnet and hunspell: spelling (an English dictionary by default; others are hunspell-* packages).
 depends=(qt6-base qt6-declarative qt6-webengine syntax-highlighting sonnet hunspell hunspell-en_us libarchive python mdxl)
 makedepends=(cmake ninja rust cargo)
+# JPEG XL images: Qt's image plugin for them, which uses the system's own libjxl (0.12, 0.13 or later), so Write
+# itself never links libjxl and one package works on all of them.
+optdepends=('kimageformats: JPEG XL (.jxl) images')
 source=("@DISTRO_ID@-$pkgver.tar.gz")
 sha256sums=('@SOURCE_SHA256@')
 
@@ -34,6 +37,8 @@ check() {
   QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
     QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu" HOME="$srcdir/home" \
     timeout 120 ./build/@DISTRO_ID@-write --self-test
+  # Write links no libjxl (JPEG XL goes through Qt's image plugin), so it runs with any libjxl.
+  ! objdump -p ./build/@DISTRO_ID@-write | grep -q 'NEEDED.*libjxl'
 }
 
 package() {
