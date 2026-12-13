@@ -47,6 +47,11 @@ Surface support:
   `/dev/v4l2loopback`), so v4l2loopback options from other programs (OBS, Iriun, virtual-camera scripts) don't
   interfere; it only uses a camera while an app is watching, so libcamera and other programs can use it otherwise.
   The colour cameras are 1280x720 at 30 fps, the format video-call apps such as Zoom expect.
+  Since surface-camd 0.4.0 the colour cameras no longer turn green in dim rooms or at the edges: white balance
+  now runs in low light, and a lens shading correction (`--lsc`) and colour matrix (`--ccm`) are on by default.
+  Tune them in `/etc/default/surface-camd` (`SURFACE_CAMD_ARGS="--lsc 0.6,0,0.6"`) if the edges look green or pink.
+* **Type Cover touchpad**: the kernel releases finger contacts the cover stops reporting, so a lost lift no longer
+  leaves a "ghost" finger that makes one finger do nothing and two fingers act as one.
 * **Touchscreen gestures and a touch API** (any Surface): `surface-touchd` works on top of `iptsd`'s touchscreen and
   pen. It recognises taps, double taps and long presses with any number of fingers, swipes, edge swipes, pinch and
   rotate. It can bind them to key shortcuts or commands in `/etc/surface-touchd.conf` (e.g.

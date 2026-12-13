@@ -23,7 +23,7 @@ replaces = ["linux-surface", "nexora-surface"]
 # What [frontline-surface] is built from. Bump commit to take a newer fork.
 [fork]
 url = "https://github.com/trail-b1az3r/linux-surface"
-commit = "6e5f9f95272c76faad61468e291f7a36e116e357"
+commit = "853d6883521b34234cabddcdb0ae612edba33751"
 
 [build]
 # iptsd is in neither Arch nor the AUR: built from its repository at this tag.
