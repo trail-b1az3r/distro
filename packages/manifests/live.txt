@@ -1,6 +1,6 @@
 # Frontline Linux: live ISO (packages.x86_64; generated, do not edit)
 # lists: base, desktop, desktop-halcyon, browser, live + linux, amd-ucode, intel-ucode
-# 163 packages
+# 162 packages
 
 7zip
 alacritty
@@ -37,7 +37,6 @@ frontline-branding
 frontline-core
 frontline-desktop
 frontline-fonts-google-sans-flex
-frontline-frontart
 frontline-installer
 frontline-msg
 frontline-welcome

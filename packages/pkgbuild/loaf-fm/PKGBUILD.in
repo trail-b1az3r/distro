@@ -1,0 +1,58 @@
+# Maintainer: @DISTRO_NAME@ contributors <@DISTRO_BUG_URL@>
+#
+# Loaf, the desktop's file manager (Rust + Qt 6 Quick, Material 3 Expressive).
+# Built here from upstream's tag instead of the AUR's loaf-fm, which lagged
+# far behind upstream. Pinned by commit; provides "loaf" for the dots.
+# Generated from packages/pkgbuild/loaf-fm/PKGBUILD.in.
+
+pkgname=loaf-fm
+pkgver=0.5.3
+_commit=e2038d148189c8671e0a317962177d3c5f905b2a  # tag v0.5.3
+pkgrel=1
+pkgdesc="Material 3 Expressive file manager built with Qt 6 Quick and Rust"
+arch=(x86_64 aarch64)
+url="https://github.com/m-uvex/loaf-fm"
+license=(MIT)
+depends=(qt6-base qt6-declarative qt6-5compat qt6-svg qt6-wayland glibc gcc-libs hicolor-icon-theme gvfs gvfs-smb)
+makedepends=(git cargo cmake ninja pkgconf clang)
+optdepends=('7zip: zip/7z/rar/iso and encrypted archives'
+            'udisks2: mount, eject and unlock drives'
+            'ffmpegthumbnailer: video thumbnails'
+            'xdg-utils: open files with their default application'
+            'libsecret: remember encrypted drive passphrases'
+            'polkit: Open as Administrator')
+provides=(loaf)
+conflicts=(loaf)
+# GCC LTO objects from the cxx-qt C++ side can't be linked by rustc.
+options=(!lto)
+source=("loaf-fm::git+https://github.com/m-uvex/loaf-fm.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+prepare() {
+  cd loaf-fm
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd loaf-fm
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+package() {
+  cd loaf-fm
+  install -Dm755 target/release/loaf "$pkgdir/usr/bin/loaf"
+  install -Dm644 packaging/assets/loaf.desktop "$pkgdir/usr/share/applications/loaf.desktop"
+  install -Dm644 packaging/assets/loaf.portal "$pkgdir/usr/share/xdg-desktop-portal/portals/loaf.portal"
+  install -Dm644 packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service \
+    "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service"
+  for sz in 16 32 48 64 128 256 512; do
+    install -Dm644 "packaging/assets/icons/hicolor/${sz}x${sz}/apps/loaf.png" \
+      "$pkgdir/usr/share/icons/hicolor/${sz}x${sz}/apps/loaf.png"
+  done
+  install -Dm644 packaging/assets/icons/hicolor/scalable/apps/loaf.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/loaf.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 THIRD-PARTY-LICENSES.md "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY-LICENSES.md"
+}
