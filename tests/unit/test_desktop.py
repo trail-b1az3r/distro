@@ -130,16 +130,16 @@ def test_first_deploy(deployer):
     assert f'volumeMixer = "{helper} pavucontrol"' in variables
     assert f'taskManager = "{helper} \'plasma-systemmonitor --page-name Processes\'"' in variables
     assert 'codeEditor = "code"' in variables
-    assert (home / ".config/quickshell/ii/shell.qml").is_file()
+    assert (home / ".config/quickshell/Hal/shell.qml").is_file()
     assert (home / "Pictures/Wallpapers" / f"{b.id}-default.png").is_file()
-    greeting = (home / ".config/quickshell/ii/services/FirstRunExperience.qml").read_text()
+    greeting = (home / ".config/quickshell/Hal/services/FirstRunExperience.qml").read_text()
     assert f"Welcome to {b.pretty_name}" in greeting
     wants = home / ".config/systemd/user/default.target.wants/ydotool.service"
     assert wants.is_symlink()
     # Halcyon 2.0: icon, cursors, the theme schedule timer; not its own git updater.
     assert (home / ".local/share/icons/halcyon.svg").is_file()
-    assert (home / ".local/share/icons/Halcyon-Glass/index.theme").is_file()
-    assert (home / ".local/share/icons/Halcyon-Glass/cursors/left_ptr").is_symlink()
+    assert (home / ".local/share/icons/Halcyon-Cursors/index.theme").is_file()
+    assert (home / ".local/share/icons/Halcyon-Cursors/cursors/left_ptr").is_symlink()
     timer = home / ".config/systemd/user/timers.target.wants/halcyon-auto-theme.timer"
     assert timer.is_symlink() and os.readlink(timer) == f"{home}/.config/systemd/user/halcyon-auto-theme.timer"
     assert not (home / ".config/systemd/user/halcyon-update.timer").exists()

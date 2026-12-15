@@ -242,7 +242,7 @@ ApplicationWindow {
                             RowLayout {
                                 spacing: 12
                                 AppButton { text: qsTr("Choose a wallpaper"); iconName: "image"; onClicked: launcher.run("hyprctl dispatch global quickshell:wallpaperSelectorToggle") }
-                                AppButton { text: qsTr("Shell settings"); iconName: "settings"; onClicked: launcher.run("bash -c 'qs -p ~/.config/quickshell/ii/settings.qml'") }
+                                AppButton { text: qsTr("Shell settings"); iconName: "settings"; onClicked: launcher.run("bash -c 'qs -p ~/.config/quickshell/Hal/settings.qml'") }
                             }
                         }
 

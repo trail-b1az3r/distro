@@ -108,7 +108,7 @@ class Deployer:
         # Deploy-time changes to the user's copy of upstream files (never to
         # upstream itself), keyed by path relative to home.
         self._transforms: dict[str, Callable[[bytes], bytes]] = {
-            ".config/quickshell/ii/services/FirstRunExperience.qml": self._greeting,
+            ".config/quickshell/Hal/services/FirstRunExperience.qml": self._greeting,
             ".config/systemd/user/halcyon-uwu-agent.service": self._halcyon_uwu_agent_unit,
         }
         # Files whose content comes from the distribution instead of upstream.
@@ -251,9 +251,9 @@ class Deployer:
         for name in SHARED_ICONS:
             if (icons_src / name).is_file():
                 self._install(icons_src / name, icons / name)
-        # Halcyon Glass cursors (XCursor and hyprcursor; the aliases are symlinks).
-        if (icons_src / "Halcyon-Glass").is_dir():
-            self._sync_dir(icons_src / "Halcyon-Glass", icons / "Halcyon-Glass")
+        # Halcyon cursors (XCursor and hyprcursor; the aliases are symlinks).
+        if (icons_src / "Halcyon-Cursors").is_dir():
+            self._sync_dir(icons_src / "Halcyon-Cursors", icons / "Halcyon-Cursors")
 
         # Wallpapers into the folder the wallpaper picker opens; the
         # distribution's own wallpaper becomes the first-run default.

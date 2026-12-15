@@ -311,7 +311,7 @@ def checks_for(scn: dict) -> list[Check]:
         Check("user-groups", f"id -nG {user} | grep -qw wheel"),
         Check("desktop-layer", f"test -f /home/{user}/.config/hypr/{B.id}/init.lua"),
         Check("desktop-dots", f"test -f /home/{user}/.config/hypr/hyprland.lua"
-                              f" && test -d /home/{user}/.config/quickshell/ii"),
+                              f" && test -d /home/{user}/.config/quickshell/Hal"),
         Check("desktop-owner", f"test \"$(stat -c %U /home/{user}/.config/hypr)\" = {user}"),
         Check("plymouth-theme", f"test -f /usr/share/plymouth/themes/{B.id}/{B.id}.plymouth"),
         Check("sddm-theme", f"grep -q 'Current={B.id}' /etc/sddm.conf.d/10-{B.id}.conf"),

@@ -37,7 +37,7 @@ sudo frontline repair         # repairs what the doctor found, after showing the
 
 | Symptom | Try |
 |---|---|
-| Bar or widgets missing | `qs -c ii` in a terminal shows Quickshell's errors; `frontline reset-desktop` restores defaults (your files are backed up) |
+| Bar or widgets missing | `qs -c Hal` in a terminal shows Quickshell's errors; `frontline reset-desktop` restores defaults (your files are backed up) |
 | A keybind stopped working after editing | your files in `~/.config/hypr/custom/` load last; `hyprctl configerrors` shows mistakes |
 | Wallpaper colours not applied | the shell's Python environment may still be setting up after an offline install: `frontline setup status` |
 

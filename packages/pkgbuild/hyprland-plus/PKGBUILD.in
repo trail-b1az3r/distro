@@ -11,9 +11,9 @@
 # Generated from packages/pkgbuild/hyprland-plus/PKGBUILD.in.
 
 pkgname=hyprland-plus
-_commit=339a4d69f770a4f3beab4e80abcd6c4e7e5e3477
+_commit=534ae212b6ba5bbc793bda0a55def54e26e25bd0
 _udis86=5336633af70f3917760a6d441ff02d93477b0c86
-pkgver=0.57.2.p5
+pkgver=0.57.2.p8
 pkgrel=1
 pkgdesc="Hyprland with Halcyon windows, renderer effects, app-scoped pen pressure curves and touchD support"
 arch=(x86_64)
