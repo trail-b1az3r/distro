@@ -14,7 +14,8 @@ arch=(x86_64 aarch64)
 url="https://github.com/m-uvex/loaf-fm"
 license=(MIT)
 depends=(qt6-base qt6-declarative qt6-5compat qt6-svg qt6-wayland glibc gcc-libs hicolor-icon-theme gvfs gvfs-smb)
-makedepends=(git cargo cmake ninja pkgconf clang)
+# qt6-tools: lrelease, for the translations.
+makedepends=(git cargo cmake ninja pkgconf clang qt6-tools)
 optdepends=('7zip: zip/7z/rar/iso and encrypted archives'
             'udisks2: mount, eject and unlock drives'
             'ffmpegthumbnailer: video thumbnails'

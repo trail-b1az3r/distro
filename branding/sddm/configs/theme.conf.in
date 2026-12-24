@@ -1,10 +1,10 @@
 ; @DISTRO_PRETTY_NAME@'s login screen: SilentSDDM (https://github.com/uiriansan/SilentSDDM, GPL-3.0-or-later; see
-; ../UPSTREAM), exactly as it ships (its configs/default.conf), with one change: the picture is
-; backgrounds/default.jpg, Carol M. Highsmith's photograph of the Tetons (public domain), in place of its smoky.jpg.
+; ../UPSTREAM), as it ships (its configs/default.conf), with two changes: scale is 1.25, so everything is 25% larger, and
+; the picture is backgrounds/default.jpg, Carol M. Highsmith's photograph of the Tetons (public domain), not its smoky.jpg.
 ; https://github.com/uiriansan/SilentSDDM/wiki/Customizing
 
 [General]
-scale = 1.0
+scale = 1.25
 enable-animations = true
 animated-background-placeholder = ""
 background-fill-mode = "fill"
