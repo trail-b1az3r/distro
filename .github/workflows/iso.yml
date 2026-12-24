@@ -139,6 +139,11 @@ jobs:
           name: iso-${{ matrix.offline }}
           run-id: ${{ inputs.iso_run || github.run_id }}
           github-token: ${{ github.token }}
+      # The download can stop early and still succeed.
+      - name: Check the downloaded ISO
+        run: |
+          cd dist
+          sha256sum -c ../checksums/*.iso.sha256
       - name: Install and check (${{ matrix.scenario }})
         run: python3 tests/qemu/qemu_test.py --iso dist/*.iso --edition "$EDITION" --scenario "${{ matrix.scenario }}"
       - uses: actions/upload-artifact@v4
