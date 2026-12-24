@@ -51,7 +51,10 @@ def prepare(cfg: cfgmod.InstallConfig, report, runner: util.Runner, online: bool
 def run_unattended(args) -> int:
     b = load_branding()
     style = util.style
-    cfg = cfgmod.InstallConfig.load(Path(args.config))
+    raw = json.loads(Path(args.config).read_text())
+    if isinstance(raw, dict):
+        raw.setdefault("kernels", [cfgmod.medium_kernel(cfgmod.medium_info(b))])
+    cfg = cfgmod.InstallConfig.from_dict(raw)
     # Secrets can come from the environment instead of the file.
     cfg.user.password = os.environ.get("INSTALL_USER_PASSWORD", cfg.user.password)
     cfg.user.root_password = os.environ.get("INSTALL_ROOT_PASSWORD", cfg.user.root_password)

@@ -33,10 +33,14 @@ ColumnLayout {
         Layout.fillWidth: true
         ToggleRow {
             Layout.fillWidth: true
-            title: qsTr("Also install the LTS kernel")
-            description: qsTr("A long-term-support kernel as a second boot option, useful if a new kernel ever misbehaves with your hardware.")
-            checked: installer.config.kernels.indexOf("linux-lts") >= 0
-            onToggled: (v) => installer.setKernel("linux-lts", v)
+            readonly property bool ltsMedium: installer.baseKernel === "linux-lts"
+            readonly property string otherKernel: ltsMedium ? "linux" : "linux-lts"
+            title: ltsMedium ? qsTr("Also install the newest kernel") : qsTr("Also install the LTS kernel")
+            description: ltsMedium
+                ? qsTr("The newest kernel as a second boot option, useful if your hardware is too recent for the long-term-support kernel.")
+                : qsTr("A long-term-support kernel as a second boot option, useful if a new kernel ever misbehaves with your hardware.")
+            checked: installer.config.kernels.indexOf(otherKernel) >= 0
+            onToggled: (v) => installer.setKernel(otherKernel, v)
         }
     }
 }

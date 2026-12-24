@@ -18,7 +18,6 @@ import subprocess
 import sys
 import threading
 import time
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -158,7 +157,7 @@ class InstallerBackend(QObject):
         self._online = False if demo else is_online()
         # What the ISO carries (written by the ISO build): its default profile
         # and whether its offline repository is complete.
-        self.iso_info = util.read_json(Path(f"/etc/{self.branding.id}/iso-build.json"), {}) or {}
+        self.iso_info = cfgmod.medium_info(self.branding)
         self._busy = False
         self._summary: dict[str, Any] = {}
         self._commands: list[str] = []
@@ -184,6 +183,7 @@ class InstallerBackend(QObject):
         default_shell = self.iso_info.get("shell", "fish")
         if default_shell in {"fish", "zsh", "spire"}:
             cfg.user.shell = default_shell
+        cfg.kernels = [self.baseKernel]
         cfg.surface_kernel = self._surface.recommended
         vendor = re.sub(r"[^a-z0-9]", "", (self.report.chassis.sys_vendor or "").lower())[:10]
         cfg.hostname = f"{self.branding.id}-{vendor}" if vendor else self.branding.id
@@ -220,6 +220,11 @@ class InstallerBackend(QObject):
         """Can this medium install with no network? (Development runs and
         demo mode behave like a complete medium.)"""
         return self.demo or self.iso_info.get("offline", "full") == "full"
+
+    @Property(str, constant=True)
+    def baseKernel(self) -> str:  # noqa: N802
+        """The kernel every installation from this medium gets."""
+        return cfgmod.medium_kernel(self.iso_info)
 
     @Property(bool, notify=busyChanged)
     def busy(self) -> bool:
@@ -440,8 +445,8 @@ class InstallerBackend(QObject):
         ks = [k for k in self._cfg["kernels"] if k != kernel]
         if enabled:
             ks.append(kernel)
-        if "linux" not in ks:
-            ks.insert(0, "linux")
+        if self.baseKernel not in ks:
+            ks.insert(0, self.baseKernel)
         self._cfg["kernels"] = ks
         self._changed()
 

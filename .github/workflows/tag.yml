@@ -45,7 +45,7 @@ jobs:
             force=(--force)
           fi
           name="$(. ./distro.conf && echo "$DISTRO_PRETTY_NAME")"
-          codename="$(. ./distro.conf && echo "${ISO_CODENAME:-}")"
+          codename="$(. ./distro.conf && if [[ "$TAG" == *-LTS* ]]; then echo "${ISO_CODENAME_LTS:-}"; else echo "${ISO_CODENAME:-}"; fi)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$TAG" -m "$name ${TAG#v}${codename:+ \"$codename\"}"

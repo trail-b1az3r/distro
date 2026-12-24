@@ -8,7 +8,7 @@ on:
       edition:
         description: ISO edition
         type: choice
-        options: [standard, nano]
+        options: [standard, nano, lts]
         default: standard
       desktop:
         description: Default installed desktop / dotfiles

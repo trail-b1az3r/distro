@@ -43,11 +43,11 @@ from ..branding import Branding, load as load_branding
 from ..profiles import load_editors, load_profiles, read_list, select_packages
 from . import packages as pkgbuild
 from . import stage
-from .editions import NANO_LIVE_LISTS, NANO_SIZE_LIMIT, nano_live_packages
+from .editions import EDITIONS, NANO_LIVE_LISTS, NANO_SIZE_LIMIT, edition_kernel, nano_live_packages
 
 RELENG = Path("/usr/share/archiso/configs/releng")
 LIVE_LISTS = ["base", "desktop", "desktop-halcyon", "browser", "live"]
-LIVE_EXTRA = ["linux", "amd-ucode", "intel-ucode"]
+LIVE_EXTRA = ["linux", "amd-ucode", "intel-ucode"]  # linux: or the kernel of the edition
 
 # releng pieces the distribution replaces or does not want: its boot menus,
 # the root autologin with Arch's install script, systemd-networkd/iwd/resolved
@@ -120,7 +120,7 @@ class Options:
     profile: str = "standard"
     desktop: str = "halcyon"
     shell: str = "fish"
-    edition: str = "standard"  # standard | nano; independent of install profile
+    edition: str = "standard"  # standard | nano | lts; independent of install profile
     compression: str = "auto"  # auto | release | nano
     offline: str = "minimal"  # minimal | full
     clean: bool = False
@@ -167,11 +167,12 @@ def source_epoch(src: Path | None = None) -> int:
     return pkgbuild.source_version(src or paths.DATA_ROOT)[1] or int(time.time())
 
 
-def iso_version(b: Branding, epoch: int) -> str:
-    """The build date in ISO_VERSION_FORMAT, then ISO_RELEASE when set."""
+def iso_version(b: Branding, epoch: int, edition: str = "standard") -> str:
+    """The build date in ISO_VERSION_FORMAT, then ISO_RELEASE when set, and -LTS for the LTS edition."""
     version = time.strftime(b.get("ISO_VERSION_FORMAT", "%Y.%m"), time.gmtime(epoch))
     release = b.get("ISO_RELEASE")
-    return f"{version}.{release}" if release else version
+    version = f"{version}.{release}" if release else version
+    return f"{version}-LTS" if edition == "lts" else version
 
 
 def iso_label(b: Branding, epoch: int) -> str:
@@ -197,14 +198,14 @@ def git_commit(path: Path) -> str:
 
 def live_packages(b: Branding, edition: str = "standard") -> list[str]:
     """Direct live package selection, independent of the installed-system profile."""
-    if edition not in ("standard", "nano"):
+    if edition not in EDITIONS:
         raise ValueError(f"unknown ISO edition {edition!r}")
     if edition == "nano":
         return nano_live_packages(b)
     pk: list[str] = []
     for name in LIVE_LISTS:
         pk += read_list(name, b)
-    return list(dict.fromkeys(pk + LIVE_EXTRA))
+    return list(dict.fromkeys(pk + [edition_kernel(edition) if p == "linux" else p for p in LIVE_EXTRA]))
 
 
 def offline_sets(b: Branding, profile_id: str, multilib: bool = True, desktop: str = "halcyon") -> list[list[str]]:
@@ -320,13 +321,14 @@ def build_info(b: Branding, opts: Options, epoch: int) -> dict:
     return {
         "name": b.pretty_name,
         "id": b.id,
-        "version": iso_version(b, epoch),
-        "codename": b.get("ISO_CODENAME"),
+        "version": iso_version(b, epoch, opts.edition),
+        "codename": b.get("ISO_CODENAME_LTS" if opts.edition == "lts" else "ISO_CODENAME"),
         "label": iso_label(b, epoch),
         "profile": opts.profile,
         "desktop": opts.desktop,
         "shell": opts.shell,
         "edition": opts.edition,
+        "kernel": edition_kernel(opts.edition),
         "compression": ("debug" if opts.debug else (opts.compression if opts.compression != "auto" else ("nano" if opts.edition == "nano" else "release"))),
         "offline": opts.offline,
         "source_date_epoch": epoch,
@@ -356,7 +358,8 @@ def assemble(opts: Options, b: Branding | None = None, epoch: int | None = None)
 
     extra = colour_tokens(b) | {
         "ISO_LABEL": iso_label(b, epoch),
-        "ISO_VERSION": iso_version(b, epoch),
+        "ISO_VERSION": iso_version(b, epoch, opts.edition),
+        "LIVE_KERNEL": edition_kernel(opts.edition),
         "SQUASHFS_OPTIONS": SQUASHFS["debug" if opts.debug else (opts.compression if opts.compression != "auto" else ("nano" if opts.edition == "nano" else "release"))],
     }
     render_tree(src / "iso", prof, b, extra)
@@ -634,7 +637,7 @@ def too_big_for_fat32(files: dict[str, int]) -> list[str]:
 
 def finish(opts: Options, b: Branding, epoch: int, runner: util.Runner) -> dict:
     """Move the ISO to dist/ and write checksums and metadata."""
-    version = iso_version(b, epoch)
+    version = iso_version(b, epoch, opts.edition)
     name = iso_filename(b, version, opts.edition)
     built = sorted(opts.out.glob("*.iso"))
     if not built:
@@ -732,8 +735,8 @@ def preflight(opts: Options) -> list[str]:
         problems.append(f"archiso's releng profile is missing ({opts.releng}).")
     if opts.profile not in load_profiles():
         problems.append(f"unknown profile {opts.profile!r}; choose from {', '.join(load_profiles())}.")
-    if opts.edition not in ("standard", "nano"):
-        problems.append("unknown ISO edition; choose from standard, nano.")
+    if opts.edition not in EDITIONS:
+        problems.append(f"unknown ISO edition; choose from {', '.join(EDITIONS)}.")
     if opts.compression not in ("auto", "release", "nano"):
         problems.append("unknown compression preset; choose from auto, release, nano.")
     if opts.edition == "nano" and opts.offline != "minimal":
@@ -767,7 +770,7 @@ def build(opts: Options, runner: util.Runner | None = None) -> dict:
             _remove(d)
     opts.build.mkdir(parents=True, exist_ok=True)
 
-    print(f"==> {b.pretty_name} {iso_version(b, epoch)}: profile {opts.profile}, offline repository {opts.offline}")
+    print(f"==> {b.pretty_name} {iso_version(b, epoch, opts.edition)}: profile {opts.profile}, offline repository {opts.offline}")
     print("==> Artwork")
     from . import branding as artwork
 
@@ -829,8 +832,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="installation profile the ISO offers by default (Nano defaults to minimal)")
     p.add_argument("--desktop", choices=["halcyon", "noctalia", "ml4w", "work", "hyde", "sekaipop", "macshell", "none", "frameshell", "paperrice"], default=os.environ.get("ISO_DESKTOP", "halcyon"), help="default installed desktop/dotfiles profile")
     p.add_argument("--shell", choices=["fish", "zsh", "spire"], default=os.environ.get("ISO_SHELL", "fish"), help="default login shell")
-    p.add_argument("--edition", choices=["standard", "nano"], default=os.environ.get("ISO_EDITION", "standard"),
-                   help="ISO edition: standard (unchanged) or nano (compact live package set)")
+    p.add_argument("--edition", choices=EDITIONS, default=os.environ.get("ISO_EDITION", "standard"),
+                   help="ISO edition: standard (unchanged), nano (compact live package set) or lts (long-term-support kernel)")
     p.add_argument("--compression", choices=["auto", "release", "nano"], default=os.environ.get("ISO_COMPRESSION", "auto"),
                    help="SquashFS preset; auto selects Nano compression for the Nano edition")
     p.add_argument("--offline", choices=["minimal", "full"], default=os.environ.get("ISO_OFFLINE", "minimal"),
@@ -858,7 +861,7 @@ def main(argv: list[str] | None = None) -> int:
     b = load_branding()
     if a.action == "info":
         epoch = source_epoch()
-        info = build_info(b, opts, epoch) | {"iso": iso_filename(b, iso_version(b, epoch), opts.edition),
+        info = build_info(b, opts, epoch) | {"iso": iso_filename(b, iso_version(b, epoch, opts.edition), opts.edition),
                                              "live_packages": len(live_packages(b, opts.edition))}
         print(json.dumps(info, indent=2))
         return 0

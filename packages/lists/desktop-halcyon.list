@@ -16,3 +16,5 @@ illogical-impulse-screencapture
 illogical-impulse-summit
 illogical-impulse-toolkit
 illogical-impulse-widgets
+# The file manager (also a dependency of illogical-impulse-kde).
+loaf-fm

@@ -251,11 +251,11 @@ class Machine:
 # ---------------------------------------------------------------------------
 
 
-def extract_boot_files(iso: Path, dest: Path) -> tuple[Path, Path]:
-    kernel, initrd = dest / "vmlinuz-linux", dest / "initramfs-linux.img"
+def extract_boot_files(iso: Path, dest: Path, pkgbase: str = "linux") -> tuple[Path, Path]:
+    kernel, initrd = dest / f"vmlinuz-{pkgbase}", dest / f"initramfs-{pkgbase}.img"
     if kernel.exists() and initrd.exists():
         return kernel, initrd
-    inner = ["arch/boot/x86_64/vmlinuz-linux", "arch/boot/x86_64/initramfs-linux.img"]
+    inner = [f"arch/boot/x86_64/{f.name}" for f in (kernel, initrd)]
     if shutil.which("xorriso"):
         for path, out in zip(inner, (kernel, initrd), strict=True):
             subprocess.run(["xorriso", "-osirrox", "on", "-indev", str(iso), "-extract", "/" + path, str(out)],
@@ -296,11 +296,17 @@ class Check:
     must_pass: bool = True
 
 
-def checks_for(scn: dict) -> list[Check]:
+def edition_kernel(edition: str) -> str:
+    """The kernel the edition runs live, and installs when a configuration names none."""
+    return "linux-lts" if edition == "lts" else "linux"
+
+
+def checks_for(scn: dict, kernel: str = "linux") -> list[Check]:
     cfg, expect = scn["config"], scn.get("expect", {})
     user = cfg["user"]["username"]
     out = [
         Check("identity", f"grep -qx 'ID=\"{B.id}\"' /etc/os-release"),
+        Check("kernel", f"test \"$(cat /usr/lib/modules/$(uname -r)/pkgbase)\" = {kernel}"),
         Check("hostname", f"test \"$(cat /etc/hostname)\" = {cfg['hostname']}"),
         Check("root-filesystem", f"test \"$(findmnt -n -o FSTYPE /)\" = {expect.get('filesystem', 'btrfs')}"),
         Check("network-manager", "systemctl is-active --quiet NetworkManager"),
@@ -334,8 +340,8 @@ def checks_for(scn: dict) -> list[Check]:
         out.append(Check("offline-keyring-populated",
                          "pacman-key --list-keys | grep -Eqi 'Arch Linux|EndeavourOS'"))
     if expect.get("bootloader") == "systemd-boot":
-        out.append(Check("boot-entries", f"bootctl list --no-pager | grep -q '{B.id}-linux.conf'"))
-        out.append(Check("boot-diagnostic", f"bootctl list --no-pager | grep -q '{B.id}-linux-diagnostic.conf'"))
+        out.append(Check("boot-entries", f"bootctl list --no-pager | grep -q '{B.id}-{kernel}.conf'"))
+        out.append(Check("boot-diagnostic", f"bootctl list --no-pager | grep -q '{B.id}-{kernel}-diagnostic.conf'"))
     else:
         out.append(Check("boot-entries", f"grep -q \"menuentry '{B.name} Linux\" /boot/grub/grub.cfg"))
         out.append(Check("grub-theme", f"grep -q 'themes/{B.id}/theme.txt' /boot/grub/grub.cfg"))
@@ -348,7 +354,8 @@ def checks_for(scn: dict) -> list[Check]:
     return out
 
 
-def run_scenario(name: str, scn: dict, iso: Path, out: Path, timeout_min: float, keep: bool) -> dict:
+def run_scenario(name: str, scn: dict, iso: Path, out: Path, timeout_min: float, keep: bool,
+                 edition: str = "standard") -> dict:
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.log"):
         old.unlink()
@@ -364,7 +371,7 @@ def run_scenario(name: str, scn: dict, iso: Path, out: Path, timeout_min: float,
     started = time.time()
     try:
         # -- 1. unattended installation from the ISO -----------------------------
-        kernel, initrd = extract_boot_files(iso, out)
+        kernel, initrd = extract_boot_files(iso, out, edition_kernel(edition))
         cfg_file = out / "install.json"
         cfg_file.write_text(json.dumps(scn["config"], indent=2))
         cfg_file.chmod(0o600)
@@ -416,7 +423,7 @@ def run_scenario(name: str, scn: dict, iso: Path, out: Path, timeout_min: float,
             con.expect([r"\]# *$|# *$"], 120)
             con.send("export TERM=dumb PAGER=cat SYSTEMD_PAGER= SYSTEMD_COLORS=0 NO_COLOR=1; "
                      "bind 'set enable-bracketed-paste off' 2>/dev/null\n")
-            for check in checks_for(scn):
+            for check in checks_for(scn, edition_kernel(edition)):
                 con.send(f"( {check.command} ) >/tmp/check.out 2>&1; echo \"@@CHECK\" \"{check.name}\" $?\n")
                 _i, m = con.expect([rf"^@@CHECK {re.escape(check.name)} (\d+)[ \t]*\n"], 900)
                 rc = int(m.group(1))
@@ -549,8 +556,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--iso", help="ISO to test (default: newest in dist/)")
     p.add_argument("--scenario", action="append", help="scenario name (default: all)")
     p.add_argument("--list", action="store_true")
-    p.add_argument("--edition", choices=("standard", "nano"), default="standard",
-                   help="ISO live edition; Nano checks its LXQt/MATE session menu")
+    p.add_argument("--edition", choices=("standard", "nano", "lts"), default="standard",
+                   help="ISO live edition; Nano checks its LXQt/MATE session menu, LTS its kernel")
     p.add_argument("--timeout", type=float, default=60, help="minutes allowed for the installation (KVM)")
     p.add_argument("--keep", action="store_true", help="keep the installed disk images")
     p.add_argument("--out", default=str(REPO / "build" / "qemu"))
@@ -591,7 +598,7 @@ def main(argv: list[str] | None = None) -> int:
         if name in LIVE:
             res = run_live_boot(name, LIVE[name], iso, Path(a.out) / name, 15, a.edition)
         else:
-            res = run_scenario(name, scenarios[name], iso, Path(a.out) / name, a.timeout, a.keep)
+            res = run_scenario(name, scenarios[name], iso, Path(a.out) / name, a.timeout, a.keep, a.edition)
         results.append(res)
         print(f"   {'PASS' if res['ok'] else 'FAIL'} in {res['seconds']}s" + (f": {res.get('error', '')[:6000]}"
                                                                            if not res["ok"] else ""))

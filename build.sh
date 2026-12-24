@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the live ISO: dist/<Name>-<version>-x86_64.iso (+ checksums/, metadata/).
 #
-#   ./build.sh [--edition standard|nano] [--profile minimal|standard|developer|ai] [--offline minimal|full]
+#   ./build.sh [--edition standard|nano|lts] [--profile minimal|standard|developer|ai] [--offline minimal|full]
 #              [--clean] [--debug] [--container] [--skip-packages] [--dry-run]
 #              [--publish [--tag vVERSION[.N]] [--no-repo]]
 #              [--py PYTHON] [--user-packages DIR]
@@ -17,7 +17,8 @@ usage() {
     cat <<'TXT'
 
 Options:
-  --edition E      ISO edition: standard (default) or nano (compact live environment)
+  --edition E      ISO edition: standard (default), nano (compact live environment) or
+                   lts (standard on the long-term-support kernel, live and installed)
   --profile P      installation profile offered by default (standard by default; Nano defaults to minimal)
   --desktop D      default desktop: halcyon, noctalia, ml4w, work, hyde, sekaipop, macshell, none, frameshell, paperrice
   --shell S        default login shell: fish, zsh or spire

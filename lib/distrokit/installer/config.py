@@ -10,6 +10,9 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+from .. import util
+from ..branding import Branding
+
 RESERVED_USERS = {
     "root", "bin", "daemon", "mail", "ftp", "http", "nobody", "dbus", "systemd-journal-remote", "systemd-network",
     "systemd-oom", "systemd-resolve", "systemd-timesync", "systemd-coredump", "uuidd", "polkitd", "avahi", "git",
@@ -130,6 +133,16 @@ class InstallConfig:
     @classmethod
     def load(cls, path: Path) -> "InstallConfig":
         return cls.from_dict(json.loads(Path(path).read_text()))
+
+
+def medium_info(branding: Branding, root: Path = Path("/")) -> dict[str, Any]:
+    """What the running ISO's build recorded about it ({} on other systems)."""
+    return util.read_json(root / "etc" / branding.id / "iso-build.json", {}) or {}
+
+
+def medium_kernel(info: dict[str, Any]) -> str:
+    """The kernel an installation from this ISO gets by default: the one the ISO runs."""
+    return info.get("kernel") or "linux"
 
 
 # ---------------------------------------------------------------------------

@@ -344,6 +344,34 @@ def test_dkms_packages_bring_headers_for_every_kernel(machine):
     assert "linux-headers" in pk and "linux-lts-headers" in pk
 
 
+def test_an_lts_only_installation_has_no_standard_kernel(machine):
+    cfg = make_cfg(kernels=["linux-lts"], profile="developer")
+    _root, report = machine("rtx4080_desktop")
+    inst = Installation(cfg, report, runner=util.Runner(dry_run=True), online=True)
+    pk = inst.packages()
+    assert {"linux-lts", "linux-lts-headers", "nvidia-open-dkms"} <= set(pk)
+    assert not {"linux", "linux-headers", "nvidia-open"} & set(pk)
+
+
+def test_unattended_installations_default_to_the_mediums_kernel(tmp_path, monkeypatch):
+    import argparse
+    import json
+
+    from distrokit.installer import main as installer_main
+
+    config = tmp_path / "install.json"
+    seen = []
+    monkeypatch.setattr(installer_main, "_hardware", lambda _root: None)
+    monkeypatch.setattr(installer_main, "prepare", lambda cfg, *_a: (seen.append(cfg.kernels), (None, []))[1])
+    args = argparse.Namespace(config=str(config), hardware_root="/", dry_run=True)
+    for info, raw, expected in (({}, {}, ["linux"]), ({"kernel": "linux-lts"}, {}, ["linux-lts"]),
+                                ({"kernel": "linux-lts"}, {"kernels": ["linux"]}, ["linux"])):
+        config.write_text(json.dumps(raw))
+        monkeypatch.setattr(cfgmod, "medium_info", lambda _b, info=info: info)
+        installer_main.run_unattended(args)
+        assert seen.pop() == expected
+
+
 @pytest.mark.parametrize("name, over", [
     ("hybrid_gtx1080_laptop", {"profile": "ai", "disk": {"encrypt": True, "passphrase": "disk-secret-123"}}),
     ("surface_pro7", {"disk": {"mode": "free-space"}, "surface_kernel": True, "secure_boot": "sbctl"}),

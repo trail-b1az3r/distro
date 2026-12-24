@@ -14,6 +14,9 @@ sudo ./build.sh --profile standard
 
 # Compact Nano ISO for Frontline 26.10.0.1.3 (network-enabled installer):
 sudo ./build.sh --edition nano --profile minimal --offline minimal
+
+# LTS ISO: the standard edition on Arch's linux-lts kernel, live and installed:
+sudo ./build.sh --edition lts
 ```
 
 Output:

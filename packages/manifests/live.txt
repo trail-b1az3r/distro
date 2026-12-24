@@ -1,6 +1,6 @@
 # Frontline Linux: live ISO (packages.x86_64; generated, do not edit)
 # lists: base, desktop, desktop-halcyon, browser, live + linux, amd-ucode, intel-ucode
-# 162 packages
+# 164 packages
 
 7zip
 alacritty
@@ -83,6 +83,7 @@ linux-firmware-mellanox
 linux-firmware-nfp
 linux-firmware-qcom
 linux-firmware-qlogic
+loaf-fm
 lsof
 lvm2
 man-db
@@ -128,6 +129,7 @@ python315-pip
 qemu-guest-agent
 qt5-wayland
 qt6-imageformats
+qt6-multimedia
 qt6-multimedia-ffmpeg
 qt6-svg
 qt6-virtualkeyboard

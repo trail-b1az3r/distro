@@ -1,12 +1,17 @@
 # Release process
 
 Releases are numbered `YY.MM.<release>` with a name, both set in `distro.conf`
-(`ISO_VERSION_FORMAT`, `ISO_RELEASE`, `ISO_CODENAME`). The current release is **26.11.0.2.0 "Rain Field"**
-(tag `v26.11.0.2.0`); before it, 26.11.0.1.4 "Hydrogen Neo" (`v26.11.0.1.4-3`). What is new in a release goes in
+(`ISO_VERSION_FORMAT`, `ISO_RELEASE`, `ISO_CODENAME`). The current release is **27.1.0.3.0 "EndField"**
+(tag `v27.1.0.3.0`); before it, 26.11.0.2.1 "Rain Field" (`v26.11.0.2.1`). What is new in a release goes in
 `docs/releases/<version>.md`, which the release notes include.
 Actions > Tag puts a tag on a commit without releasing it. Bump `ISO_RELEASE`
-(and give it a new `ISO_CODENAME`) for each release; use a new patch number
+(with the year and month in `ISO_VERSION_FORMAT`, and a new `ISO_CODENAME`) for each release; use a new patch number
 rather than moving a tag that already has a published release.
+
+The **LTS edition** is the same release on Arch's `linux-lts` kernel, live and installed: version `<version>-LTS`,
+named `ISO_CODENAME_LTS`, with its own notes (`docs/releases/<version>-LTS.md`). It is a second ISO run and a second
+release of the same commit (now 27.1.0.3.0-LTS "HardSpace", tag `v27.1.0.3.0-LTS`); it is not marked as the latest
+release and leaves the package repository to the standard one.
 
 ## Before tagging
 
@@ -59,7 +64,7 @@ Running it again for the same tag replaces the release's files.
 ISO builds are manual-only. In GitHub Actions:
 
 1. Open **ISO** and choose **Run workflow**.
-2. Select the **standard** edition, **Full** offline repository, and enable QEMU.
+2. Select the **standard** edition (or **lts**, for the LTS release), **Full** offline repository, and enable QEMU.
 3. Wait for the build and QEMU jobs to pass. Copy the successful run ID from the run URL.
 4. Open **Release** and choose **Run workflow**. Enter the release tag and the ISO run ID.
 5. The Release workflow downloads the `iso-full` and `repo-full` artifacts from that exact run, creates/pushes the tag if needed, publishes the release, and updates the package repository.

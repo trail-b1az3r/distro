@@ -55,20 +55,20 @@ set timeout_style="menu"
 # by minutes from a USB stick and leaves the live desktop short of memory.
 menuentry "@DISTRO_PRETTY_NAME@ live" --class @DISTRO_ID@ --class arch --id "live" {
     set gfxpayload=keep
-    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux ${archiso_params} copytoram=n quiet loglevel=3 rd.udev.log_level=3 cow_spacesize=4G ${archiso_cmdline_extra}
-    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
+    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-@LIVE_KERNEL@ ${archiso_params} copytoram=n quiet loglevel=3 rd.udev.log_level=3 cow_spacesize=4G ${archiso_cmdline_extra}
+    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-@LIVE_KERNEL@.img
 }
 
 menuentry "@DISTRO_PRETTY_NAME@ live, safe graphics" --hotkey s --class safe --id "safe-graphics" {
     set gfxpayload=keep
-    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux ${archiso_params} copytoram=n nomodeset @DISTRO_ID@.safe_graphics=1 cow_spacesize=4G ${archiso_cmdline_extra}
-    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
+    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-@LIVE_KERNEL@ ${archiso_params} copytoram=n nomodeset @DISTRO_ID@.safe_graphics=1 cow_spacesize=4G ${archiso_cmdline_extra}
+    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-@LIVE_KERNEL@.img
 }
 
 menuentry "@DISTRO_PRETTY_NAME@ live, copied to RAM" --hotkey r --class ram --id "copytoram" {
     set gfxpayload=keep
-    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux ${archiso_params} copytoram=y quiet loglevel=3 rd.udev.log_level=3 cow_spacesize=4G ${archiso_cmdline_extra}
-    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
+    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-@LIVE_KERNEL@ ${archiso_params} copytoram=y quiet loglevel=3 rd.udev.log_level=3 cow_spacesize=4G ${archiso_cmdline_extra}
+    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-@LIVE_KERNEL@.img
 }
 
 if [ "${grub_platform}" == "efi" -a "${grub_cpu}" == "x86_64" -a -f "/boot/memtest86+/memtest.efi" ]; then

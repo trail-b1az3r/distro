@@ -16,6 +16,7 @@ from PySide6.QtSvg import QSvgRenderer
 
 from .. import paths
 from ..branding import Branding, load as load_branding
+from ..installer.config import medium_info
 
 
 def icon_dir() -> Path:
@@ -57,7 +58,7 @@ def brand_info(b: Branding) -> dict[str, str]:
     return {
         "name": b.name,
         "prettyName": b.pretty_name,
-        "codename": b.get("ISO_CODENAME"),
+        "codename": medium_info(b).get("codename") or b.get("ISO_CODENAME"),
         "id": b.id,
         "cli": b.cli,
         "tagline": b.get("DISTRO_TAGLINE"),

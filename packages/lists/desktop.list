@@ -6,6 +6,7 @@ sddm
 # The login screen (SilentSDDM, branding/sddm)
 qt6-svg
 qt6-virtualkeyboard
+qt6-multimedia
 qt6-multimedia-ffmpeg
 qt6-imageformats
 xorg-server
