@@ -9,6 +9,11 @@
 Only graphical sessions (Wayland or X11) end: SSH and text logins stay. With sudo it is the user who ran sudo, and
 `--all` is every user's; without, your own. A pending logout is a systemd timer (a system one as root, a user one
 otherwise), so it survives the terminal it was typed in.
+
+Ending a session: its desktop is asked to exit, the way the power menu does it, so that the login manager sees the
+session finish and shows the login screen. `loginctl terminate-session` alone kills the login manager's helper along
+with the desktop, which left a text console that took no input. It is only used on a session that does not end by
+itself. All of it runs outside the session, because the terminal goes first.
 """
 
 from __future__ import annotations
@@ -18,12 +23,16 @@ import os
 import pwd
 import re
 import shutil
+import signal
 import subprocess
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 UNIT = "frontline-logout"
 GRAPHICAL = {"wayland", "x11", "mir"}
+LOGIN_MANAGERS = ("sddm", "greetd")
+EXIT_WAIT, KILL_WAIT, GREETER_WAIT = 15, 10, 20  # seconds
 
 
 class LogoutError(RuntimeError):
@@ -99,14 +108,134 @@ def warn(targets: list[Session], message: str, run=subprocess.run) -> None:
         run(["wall", message], capture_output=True, check=False, timeout=10)
 
 
+def _show(sid: str, prop: str, run=subprocess.run) -> str:
+    return run(["loginctl", "show-session", sid, "-p", prop, "--value"], capture_output=True, text=True,
+               check=False).stdout.strip()
+
+
+def _wait(done, seconds: float) -> bool:
+    """Whether done() came true within that time."""
+    until = time.monotonic() + seconds
+    while not done():
+        if time.monotonic() >= until:
+            return False
+        time.sleep(0.25)
+    return True
+
+
+def _as_user(s: Session) -> list[str]:
+    env = ["env", f"XDG_RUNTIME_DIR=/run/user/{s.uid}"]
+    return ["runuser", "-u", s.user, "--", *env] if os.geteuid() == 0 else env
+
+
+def _cgroup(pid: int) -> str:
+    try:
+        return open(f"/proc/{pid}/cgroup", encoding="utf-8").read()
+    except OSError:
+        return ""
+
+
+def _exit_hyprland(s: Session, run=subprocess.run) -> bool:
+    """Ask the session's Hyprland to exit; whether it said yes."""
+    if not shutil.which("hyprctl"):
+        return False
+    try:
+        out = run([*_as_user(s), "hyprctl", "instances", "-j"], capture_output=True, text=True, check=False, timeout=10)
+        found = json.loads(out.stdout or "[]")
+    except (ValueError, subprocess.SubprocessError):
+        return False
+    asked = False
+    for item in found:
+        # The user may have another Hyprland in another login session.
+        scope = re.search(r"session-([^/]+)\.scope", _cgroup(int(item.get("pid", 0))))
+        if scope and scope.group(1) != s.id:
+            continue
+        for how in ("hl.dsp.exit()", "exit"):  # the Lua config's form, then the older one
+            try:
+                out = run([*_as_user(s), "hyprctl", "--instance", str(item.get("instance", "")), "dispatch", how],
+                          capture_output=True, text=True, check=False, timeout=10)
+            except subprocess.SubprocessError:
+                continue
+            if out.returncode == 0 and (out.stdout or "").strip() == "ok":
+                asked = True
+                break
+    return asked
+
+
+def _stop_desktop(s: Session, run=subprocess.run) -> None:
+    """Any other desktop: SIGTERM to what the login manager's helper (the session's leader) started, not to the helper."""
+    leader = _show(s.id, "Leader", run)
+    try:
+        children = open(f"/proc/{leader}/task/{leader}/children", encoding="utf-8").read().split()
+    except OSError:
+        return
+    for pid in children:
+        try:
+            os.kill(int(pid), signal.SIGTERM)
+        except OSError:
+            pass
+
+
+def _ended(s: Session, run=subprocess.run) -> bool:
+    return _show(s.id, "State", run) in ("", "closing")
+
+
+def _login_screen(run=subprocess.run) -> bool:
+    """Whether a login screen, or somebody's session, is up on the main seat."""
+    out = run(["loginctl", "show-seat", "seat0", "-p", "ActiveSession", "--value"], capture_output=True, text=True,
+              check=False).stdout.strip()
+    return bool(out) and _show(out, "State", run) == "active" and \
+        (_show(out, "Class", run) == "greeter" or _show(out, "Type", run) in GRAPHICAL)
+
+
+def _end_one(s: Session, run=subprocess.run) -> str:
+    """End one session, by force if it has to be; why it is still there, or ""."""
+    if not _exit_hyprland(s, run):
+        _stop_desktop(s, run)
+    if _wait(lambda: _ended(s, run), EXIT_WAIT):
+        return ""
+    done = run(["loginctl", "terminate-session", s.id], capture_output=True, text=True, check=False)
+    if _wait(lambda: _ended(s, run), KILL_WAIT):
+        return ""
+    run(["loginctl", "kill-session", "--signal=KILL", s.id], capture_output=True, check=False)
+    if _wait(lambda: _ended(s, run), KILL_WAIT):
+        return ""
+    return (done.stderr or done.stdout).strip() or "it did not end"
+
+
 def end(targets: list[Session], run=subprocess.run) -> list[str]:
-    """End these sessions; returns the ones that could not be ended."""
-    failed = []
+    """End these sessions and bring the login screen back; returns the ones that could not be ended."""
+    failed, login = [], False
     for s in targets:
-        done = run(["loginctl", "terminate-session", s.id], capture_output=True, text=True, check=False)
-        if done.returncode != 0:
-            failed.append(f"{s.id} ({s.user}): {(done.stderr or done.stdout).strip()}")
+        # A session started by hand from a text login goes back to that login, not to the login screen.
+        login |= _show(s.id, "Service", run).startswith(LOGIN_MANAGERS) and _show(s.id, "Seat", run) == "seat0"
+        if why := _end_one(s, run):
+            failed.append(f"{s.id} ({s.user}): {why}")
+    if login and os.geteuid() == 0 and not _wait(lambda: _login_screen(run), GREETER_WAIT) \
+            and not [x for x in sessions(None, run) if not _ended(x, run)]:  # a restart would end these too
+        run(["systemctl", "reset-failed", "display-manager.service"], capture_output=True, check=False)
+        run(["systemctl", "restart", "display-manager.service"], capture_output=True, check=False)
     return failed
+
+
+def _command(cli: str, all_users: bool, users: set[str] | None) -> tuple[list[str], list[str], list[str]]:
+    """What a systemd unit runs to log out: (systemd-run, its --setenv options, the command)."""
+    cmd = [shutil.which(cli) or f"/usr/bin/{cli}", "logout", "now", "--direct", "--quiet"]
+    if all_users:
+        cmd.append("--all")
+    root = os.geteuid() == 0
+    env = [f"--setenv=SUDO_USER={next(iter(users))}"] if root and users else []
+    return (["systemd-run"] if root else ["systemd-run", "--user"]), env, cmd
+
+
+def detach(cli: str, all_users: bool, users: set[str] | None, run=subprocess.run) -> bool:
+    """Log out now from a unit of its own, which outlives the session; whether it started."""
+    sd, env, cmd = _command(cli, all_users, users)
+    try:
+        return run([*sd, f"--unit={UNIT}-now", "--collect", *env, *cmd], capture_output=True, text=True,
+                   check=False).returncode == 0
+    except OSError:
+        return False
 
 
 def _systemctl() -> list[str]:
@@ -126,13 +255,7 @@ def pending(run=subprocess.run) -> str:
 def schedule(seconds: int, cli: str, all_users: bool, users: set[str] | None, run=subprocess.run) -> None:
     """A systemd timer that runs `<cli> logout now` then (replacing one already pending)."""
     cancel(run)
-    cmd = [shutil.which(cli) or f"/usr/bin/{cli}", "logout", "now", "--quiet"]
-    if all_users:
-        cmd.append("--all")
-    env = []
-    if os.geteuid() == 0 and users:
-        env = [f"--setenv=SUDO_USER={next(iter(users))}"]
-    sd = ["systemd-run"] if os.geteuid() == 0 else ["systemd-run", "--user"]
+    sd, env, cmd = _command(cli, all_users, users)
     done = run([*sd, f"--unit={UNIT}", f"--on-active={seconds}", "--timer-property=AccuracySec=1s", *env, *cmd],
                capture_output=True, text=True, check=False)
     if done.returncode != 0:
