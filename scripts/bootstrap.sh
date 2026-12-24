@@ -83,6 +83,7 @@ if ((builder)); then
     id builder &>/dev/null || useradd -m -s /bin/bash builder
     if ((container)); then
         echo 'builder ALL=(ALL:ALL) NOPASSWD: ALL' >/etc/sudoers.d/90-builder
+        install -Dm644 packages/makepkg-downloads.conf /etc/makepkg.conf.d/downloads.conf
     else
         echo 'builder ALL=(root) NOPASSWD: /usr/bin/pacman' >/etc/sudoers.d/90-builder
     fi
