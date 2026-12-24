@@ -93,6 +93,11 @@ jobs:
             checksums/
             metadata/
           compression-level: 0
+      # A version with an epoch (1:3.91.1-2) has a colon in its file name, which artifacts do not allow.
+      # publish-repo.sh names such files the same way and writes a new database for them.
+      - name: Package file names without colons
+        run: |
+          sudo find build/repo -name '*:*' -exec bash -c 'for f; do mv -v -- "$f" "$(dirname "$f")/$(basename "$f" | tr : .)"; done' _ {} +
       - uses: actions/upload-artifact@v4
         with:
           name: repo-${{ matrix.offline }}
@@ -131,7 +136,7 @@ jobs:
           sudo apt-get install -y -q qemu-system-x86 qemu-utils ovmf xorriso
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.iso_run && 'iso' || format('iso-{0}', matrix.offline) }}
+          name: iso-${{ matrix.offline }}
           run-id: ${{ inputs.iso_run || github.run_id }}
           github-token: ${{ github.token }}
       - name: Install and check (${{ matrix.scenario }})
