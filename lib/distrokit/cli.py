@@ -1062,6 +1062,11 @@ def cmd_logout(a) -> int:
             print(f"No graphical session of {who} to log out.")
             return 0
         if seconds == 0:
+            # The terminal this was typed in ends with the session, and would take this process along.
+            if not a.direct and logout.detach(B.cli, a.all, users):
+                if not a.quiet:
+                    print(S.ok("Logging out."))
+                return 0
             failed = logout.end(targets)
             if failed:
                 print(S.fail("Could not log out: " + "; ".join(failed)))
@@ -1352,6 +1357,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("when", nargs="?", help="now | +MINUTES | HH:MM | stop | status (default: +1, in 1 minute)")
     s.add_argument("--all", action="store_true", help="every user's graphical sessions (root)")
     s.add_argument("--quiet", action="store_true", help=argparse.SUPPRESS)
+    s.add_argument("--direct", action="store_true", help=argparse.SUPPRESS)  # already outside the session
     s.set_defaults(func=cmd_logout)
 
     s = sub.add_parser("rescue", help="live ISO: mount an installed system and repair it")
