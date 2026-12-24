@@ -2,7 +2,9 @@
 installed as Nexora, whose pacman.conf still reads [nexora-experiments] or [nexora-surface], see the renamed
 packages and are offered them on their next pacman -Syu."""
 
+import json
 import os
+import re
 import subprocess
 
 from distrokit import paths
@@ -10,7 +12,10 @@ from distrokit import paths
 SCRIPT = paths.data("scripts", "publish-legacy.sh")
 
 
-def fake(tmp_path, existing=("nexora-surface",), assets_in_release=("old-1.pkg.tar.zst", "nexora-surface.db")):
+def fake(tmp_path, existing=("nexora-surface",), assets_in_release=("linux-surface-7.2-1-x86_64.pkg.tar.zst", "nexora-surface.db")):
+    listing = tmp_path / "assets.jsonl"
+    listing.write_text("".join(json.dumps({"id": i, "name": n, "updated_at": "2026-01-01"}) + "\n"
+                               for i, n in enumerate(assets_in_release, 1)))
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     log = tmp_path / "gh.log"
@@ -21,8 +26,9 @@ echo "$*" >> {log}
 case "$1 $2" in
   "release view")
     case " {' '.join(existing)} " in *" $3 "*) ;; *) exit 1 ;; esac
-    [ "$4" = --json ] && printf '%s\\n' {' '.join(assets_in_release)}
     exit 0 ;;
+  "api --paginate") cat {listing} ;;
+  "api repos/{{owner}}/{{repo}}/releases/tags/"*) echo '{{"id": 7}}' ;;
   "release upload") shift 3; for f in "$@"; do [ "$f" = --clobber ] || cp "$f" {uploads}/; done ;;
 esac
 exit 0
@@ -46,8 +52,8 @@ def test_surface_is_also_published_as_nexora_surface(tmp_path):
                    "nexora-surface.db", "nexora-surface.db.tar.gz", "nexora-surface.files"]
     assert (uploads / "nexora-surface.db").read_text() == "frontline-surface.db"   # the same database
     calls = log.read_text()
-    assert "release delete-asset nexora-surface old-1.pkg.tar.zst --yes" in calls   # pruned: no longer listed
-    assert "delete-asset nexora-surface nexora-surface.db " not in calls
+    assert "releases/tags/nexora-surface" in calls
+    assert re.findall(r"-X DELETE (\S+)", calls) == ["repos/{owner}/{repo}/releases/assets/1"]   # 7.2, not the database
 
 
 def test_a_missing_old_release_is_made(tmp_path):
@@ -69,5 +75,6 @@ def test_the_main_repository_is_left_to_publish_repo(tmp_path):
 def test_the_workflows_use_it():
     ci = paths.data(".github", "workflows", "ci.yml").read_text()
     surface = paths.data(".github", "workflows", "surface.yml").read_text()
-    assert 'publish-legacy.sh build/experiments-assets "$REPO"' in ci
+    assert 'publish-legacy.sh build/experiments-assets "$REPO" $prune' in ci
+    assert 'prune-release.py "$REPO" build/experiments-assets' in ci
     assert 'publish-legacy.sh build/surface-assets "$REPO" --prune' in surface

@@ -8,7 +8,7 @@
 #
 # ASSETS_DIR is what publish-repo.sh made for REPO (packages and REPO.db/.files). For each former ID, the release
 # named like REPO with the old ID in front (frontline-surface -> nexora-surface) gets the packages and the database
-# under its own name. --prune also deletes that release's older assets the database no longer lists.
+# under its own name. --prune first deletes that release's outdated packages (prune-release.py).
 set -euo pipefail
 
 assets="${1:?usage: publish-legacy.sh ASSETS_DIR REPO [--prune]}"
@@ -45,13 +45,10 @@ for old in ${DISTRO_LEGACY_IDS:-}; do
         gh release create "$legacy" --title "$legacy (former name of $repo)" --prerelease --latest=false \
             --notes "The packages of [$repo], under the name systems installed before the rename still use."
     fi
-    gh release upload "$legacy" "$out"/* --clobber
     if [[ "$prune" == --prune ]]; then
-        keep="$(cd "$out" && ls)"
-        gh release view "$legacy" --json assets --jq '.assets[].name' | while read -r asset; do
-            printf '%s\n' "$keep" | grep -qxF -- "$asset" || gh release delete-asset "$legacy" "$asset" --yes
-        done
+        python3 "$repo_root/scripts/prune-release.py" "$legacy" "$out"
     fi
+    gh release upload "$legacy" "$out"/* --clobber
     echo "Also published as [$legacy] ($(find "$out" -name '*.pkg.tar.*' ! -name '*.sig' | wc -l) packages)"
     rm -r -- "$out"
 done
