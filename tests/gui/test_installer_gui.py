@@ -70,6 +70,20 @@ def visit_all(backend, win) -> None:
         spin(40)
 
 
+def test_an_lts_medium_installs_its_kernel_and_offers_the_newest(app, machine, monkeypatch):
+    from distrokit.installer import config as cfgmod
+
+    monkeypatch.setattr(cfgmod, "medium_info", lambda _b: {"kernel": "linux-lts"})
+    root, _ = machine("hybrid_gtx1080_laptop")
+    backend = InstallerBackend(demo=True, hardware_root=str(root))
+    assert backend.baseKernel == "linux-lts" and backend.config["kernels"] == ["linux-lts"]
+    backend.setKernel("linux", True)
+    assert backend.config["kernels"] == ["linux-lts", "linux"]
+    backend.setKernel("linux", False)
+    backend.setKernel("linux-lts", False)  # the medium's own kernel always stays
+    assert backend.config["kernels"] == ["linux-lts"]
+
+
 def test_every_page_loads_without_warnings(ui):
     backend, win, warnings = ui
     visit_all(backend, win)

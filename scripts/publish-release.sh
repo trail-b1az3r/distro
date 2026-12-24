@@ -13,7 +13,7 @@
 #   3. creates the tag (signed with GPGKEY when set) and pushes it;
 #   4. publishes the release, then updates the "repo" release, the package
 #      repository installed systems use (scripts/publish-repo.sh), unless
-#      --no-repo.
+#      --no-repo or the ISO is the LTS edition.
 # The release is complete before the tag is pushed, so the tag's Release
 # workflow finds it and does not rebuild. Running it again for the same tag
 # replaces the release's files.
@@ -59,6 +59,12 @@ version="$(field version)"
 codename="$(field codename)"
 title="$(field name) $version${codename:+ \"$codename\"}"
 commit="$(field source_commit)"
+latest=()
+if [[ "$(field edition)" == lts ]]; then
+    # The LTS edition accompanies the standard release of the same version,
+    # which stays the latest one and brings the package repository.
+    latest=(--latest=false) repo=0
+fi
 [[ -n "$commit" ]] || die "$meta does not name the commit the ISO was built from (built outside git?)"
 git cat-file -e "$commit^{commit}" 2>/dev/null || die "commit $commit (the ISO's source) is not in this repository"
 actual="$(sha256sum "$iso" | cut -d' ' -f1)"
@@ -147,7 +153,7 @@ if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null && [[ -z "$(remote_ta
     run git tag "${sign[@]}" -m "$title" "$tag" "$commit"
 fi
 [[ -n "$(remote_tag_commit "$tag")" ]] || run git push origin "refs/tags/$tag"
-run gh release edit "$tag" --draft=false
+run gh release edit "$tag" --draft=false "${latest[@]}"
 
 if ((repo)); then
     assets="build/repo-assets"

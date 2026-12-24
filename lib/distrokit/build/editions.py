@@ -7,6 +7,15 @@ from pathlib import Path
 from ..branding import Branding
 from ..profiles import read_list
 
+EDITIONS = ("standard", "nano", "lts")
+# The kernel of the live system, which its installer also installs by default.
+LTS_KERNEL = "linux-lts"
+
+
+def edition_kernel(edition: str) -> str:
+    return LTS_KERNEL if edition == "lts" else "linux"
+
+
 NANO_SIZE_LIMIT = 2_617_000_000  # strict: the ISO must be smaller than this
 NANO_LIVE_LISTS = ("base", "nano-desktop", "live")
 NANO_LIVE_EXTRA = ("linux", "amd-ucode", "intel-ucode")

@@ -213,6 +213,29 @@ def test_nano_uses_only_lxqt_and_mate_live_desktops(tmp_path, releng):
     assert "reset-desktop --yes" in live_setup
 
 
+def test_lts_edition_is_the_standard_one_on_the_lts_kernel(tmp_path, releng):
+    b = load_branding()
+    opts = iso.Options(edition="lts", offline="full", build=tmp_path / "build", releng=releng)
+    prof = iso.assemble(opts, b, epoch=1790393700)
+    packages = set((prof / "packages.x86_64").read_text().split("\n")[1:])
+    standard = set(iso.live_packages(b))
+    assert packages - {""} == standard - {"linux"} | {"linux-lts"}
+
+    boot_files = [prof / "grub/menu.cfg", prof / "syslinux/archiso_sys-linux.cfg", prof / "syslinux/archiso_pxe-linux.cfg"]
+    for f in boot_files:
+        text = f.read_text()
+        assert text.count("/vmlinuz-linux-lts") == text.count("/vmlinuz-") == 3, f.name
+        assert text.count("/initramfs-linux-lts.img") == text.count("/initramfs-") == 3, f.name
+
+    info = json.loads((prof / f"airootfs/etc/{b.id}/iso-build.json").read_text())
+    assert info["version"] == f"{version_at(b)}-LTS" and info["codename"] == b["ISO_CODENAME_LTS"]
+    assert info["kernel"] == "linux-lts"
+    assert iso.iso_filename(b, info["version"], "lts") == f"{b.name}-{version_at(b)}-LTS-x86_64.iso"
+    # The full offline repository carries both kernels, with headers for DKMS drivers.
+    offline = {p for pkset in iso.offline_sets(b, "developer") for p in pkset}
+    assert {"linux", "linux-headers", "linux-lts", "linux-lts-headers"} <= offline
+
+
 def test_standard_edition_keeps_greetd_and_halcyon(tmp_path, releng):
     b = load_branding()
     opts = iso.Options(edition="standard", build=tmp_path / "build", releng=releng)

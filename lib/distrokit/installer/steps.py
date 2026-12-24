@@ -300,6 +300,9 @@ class Installation:
         if any(p.endswith("-dkms") for p in pk):
             # DKMS modules (NVIDIA, Broadcom Wi-Fi...) build against every kernel's headers.
             pk += [f"{k}-headers" for k in self.cfg.kernels]
+        if "linux" not in self.cfg.kernels and "linux-headers" in pk:
+            # Development profiles list the standard kernel's headers: use the installed kernels' instead.
+            pk = [p for p in pk if p != "linux-headers"] + [f"{k}-headers" for k in self.cfg.kernels]
         return list(dict.fromkeys(pk))
 
     # -- steps ----------------------------------------------------------------
@@ -522,7 +525,7 @@ class Installation:
         conf = self.pacman_conf("live" if self.online else "offline")
         wanted = self.packages()
         available, missing = self.split_available(wanted, conf)
-        essential = {"base", "linux", "mkinitcpio", "sudo", "networkmanager", f"{self.branding.id}-core",
+        essential = {"base", "mkinitcpio", "sudo", "networkmanager", f"{self.branding.id}-core",
                      "archlinux-keyring", "endeavouros-keyring"}
         fatal = [p for p in missing if p in essential or p in self.cfg.kernels]
         if fatal:
@@ -729,6 +732,8 @@ class Installation:
         else:
             boot_uuid = self.uuid(root.fs_device)
             prefix = "/@/boot/" if root.fs == "btrfs" else "/boot/"
+        # The first kernel chosen boots by default ("" is the boot loader's own order: linux first).
+        preferred = self.cfg.kernels[0] if self.cfg.kernels[0] != "linux" else ""
         cfg = boot.BootConfig(
             bootloader=self.bootloader,
             firmware="uefi" if self.uefi else "bios",
@@ -737,7 +742,7 @@ class Installation:
             boot_dir="/boot",
             kernel_prefix=prefix,
             bios_disk="" if self.uefi else (plan.disk or self._disk_of(root.device)),
-            default_kernel="linux-surface" if self.surface_plan.enabled and self.online else "",
+            default_kernel="linux-surface" if self.surface_plan.enabled and self.online else preferred,
         )
         boot.install(self.target, cfg, self.runner, self.branding)
         if self.cfg.secure_boot == "sbctl" and self.uefi:
