@@ -206,12 +206,13 @@ def installed_theme(tmp_path):
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
 def test_the_config_is_silentsddms_own():
     """The real SilentSDDM look: its default.conf line for line, only the picture renamed (smoky.jpg is a Pexels
-    photograph we do not redistribute; ours is a public-domain one of the same kind)."""
+    photograph we do not redistribute; ours is a public-domain one of the same kind) and the UI scaled up 25%."""
     ours = (paths.data("branding") / "sddm" / "configs" / "theme.conf.in").read_text().splitlines()
     body = [line for line in ours if not line.startswith("; @DISTRO_PRETTY_NAME@") and not line.startswith(";   ")
             and not (line.startswith("; ") and ours.index(line) < 3)]
     assert body[0] == "; https://github.com/uiriansan/SilentSDDM/wiki/Customizing"
     assert 'background = "default.jpg"' in body and "smoky.jpg" not in "\n".join(body)
+    assert body[body.index("[General]") + 1] == "scale = 1.25"
     assert "blur = 32" in body                       # the login screen's blurred picture, as upstream
     assert 'color = "#FFFFFF"' in body               # its white controls, not brand colours
     assert (paths.data("branding") / "sddm" / "backgrounds" / "default.jpg").stat().st_size > 100_000
