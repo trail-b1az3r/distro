@@ -81,8 +81,9 @@ New Halcyon releases reach the distribution the same way: the *Halcyon
 update* workflow (`.github/workflows/halcyon-bump.yml`) checks
 [trail-b1az3r/dots](https://github.com/trail-b1az3r/dots/releases) every
 week, moves the `desktop/dots` submodule to a new release, tests the desktop
-deploy and packaging on it, and opens a pull request. Once merged and
-released, installed systems pick it up with the next update.
+deploy and packaging on it, and opens a pull request. It does nothing when
+the submodule already includes that release. Once merged and released,
+installed systems pick it up with the next update.
 
 ## Pacman hooks the distribution adds
 
