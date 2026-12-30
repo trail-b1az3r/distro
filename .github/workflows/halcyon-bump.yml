@@ -40,12 +40,17 @@ jobs:
         run: |
           tag="${WANTED:-$(gh api repos/trail-b1az3r/dots/releases/latest --jq .tag_name)}"
           [ -n "$tag" ] || { echo "No dots release found."; exit 1; }
-          git -C desktop/dots fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          git -C desktop/dots fetch origin "refs/tags/$tag:refs/tags/$tag"
           new="$(git -C desktop/dots rev-parse "$tag^{commit}")"
           old="$(git -C desktop/dots rev-parse HEAD)"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [ "$new" = "$old" ]; then
             echo "desktop/dots is already at $tag."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$WANTED" ] && git -C desktop/dots merge-base --is-ancestor "$new" "$old"; then
+            # The submodule is often moved past the latest release: "updating" to it would drop those commits.
+            # A tag asked for by hand can still go back.
+            echo "desktop/dots already has $tag, and $(git -C desktop/dots rev-list --count "$new..$old") newer commits."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
