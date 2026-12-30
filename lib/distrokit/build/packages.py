@@ -774,6 +774,9 @@ class Builder:
         hostname = self.root / "etc" / "hostname"
         if not hostname.exists():
             hostname.write_text("buildhost\n")
+        makepkg_conf = self.root / "etc" / "makepkg.conf.d"
+        makepkg_conf.mkdir(exist_ok=True)
+        shutil.copyfile(paths.DATA_ROOT / "packages" / "makepkg-downloads.conf", makepkg_conf / "downloads.conf")
         for name in ("mirrorlist", "endeavouros-mirrorlist"):
             if (Path("/etc/pacman.d") / name).is_file():
                 shutil.copyfile(Path("/etc/pacman.d") / name, self.root / "etc" / "pacman.d" / name)

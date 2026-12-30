@@ -574,3 +574,12 @@ def test_the_build_chroot_has_a_hostname(tmp_path):
     (builder.root / "etc" / "hostname").write_text("kept\n")
     builder.prepare()
     assert (builder.root / "etc" / "hostname").read_text() == "kept\n"
+
+
+def test_makepkg_downloads_outlast_a_short_outage():
+    """The replacement has to match the text of Arch's own makepkg.conf, or it silently changes nothing."""
+    conf = paths.DATA_ROOT / "packages" / "makepkg-downloads.conf"
+    arch = """DLAGENTS=('https::/usr/bin/curl -qgb "" -fLC - --retry 3 --retry-delay 3 -o %o %u' 'scp::/usr/bin/scp -C %u %o')"""
+    out = subprocess.run(["bash", "-c", f"{arch}\nsource '{conf}'\nprintf '%s\\n' \"${{DLAGENTS[@]}}\""],
+                         capture_output=True, text=True, check=True).stdout.splitlines()
+    assert out == ['https::/usr/bin/curl -qgb "" -fLC - --retry 8 --retry-connrefused -o %o %u', "scp::/usr/bin/scp -C %u %o"]
